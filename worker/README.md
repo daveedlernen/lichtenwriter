@@ -8,7 +8,7 @@ It fits in Cloudflare's free plan.
 | --- | --- |
 | `PASSWORD_...` | Lets one person use the Worker, like `PASSWORD_ANNA`. At least 10 characters. `PASSWORD` alone works too |
 | `LLM_KEY` | The responses in the threads |
-| `STT_KEY` | Speech to text |
+| `STT_KEY` | Speech to text. Can be missing |
 | `TTS_KEY` | Text to speech. Without it the app has no voice |
 
 The keys and the passwords are only in Cloudflare, never in this repository. The app's page is

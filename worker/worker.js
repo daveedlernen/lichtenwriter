@@ -6,7 +6,7 @@
 //   PASSWORD_...   what the app sends, one for each person, like PASSWORD_ANNA. At least 10
 //                  characters. Deleting it locks out only that person. PASSWORD alone works too
 //   LLM_KEY        for the responses in the threads
-//   STT_KEY        for speech to text
+//   STT_KEY        for speech to text. Can be missing
 //   TTS_KEY        for text to speech. Without it the app has no voice
 
 const OPENROUTER = "https://openrouter.ai/api/v1";
@@ -21,7 +21,7 @@ const KEYS = {
 	"/audio/transcriptions": "STT_KEY",
 	"/audio/speech": "TTS_KEY",
 };
-const CAN_BE_MISSING = ["TTS_KEY"];
+const CAN_BE_MISSING = ["STT_KEY", "TTS_KEY"];
 const SHORTEST_PASSWORD = 10;
 
 export default {
