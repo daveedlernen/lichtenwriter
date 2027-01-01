@@ -49,6 +49,8 @@ jobs:
             rm -rf "$pages/$folder"
             mkdir -p "$pages/$folder"
             cp index.html "$pages/$folder/"
+            # editor.js is the built editor. Pages from before it existed have none.
+            if [ -f editor.js ]; then cp editor.js "$pages/$folder/"; fi
             git -C "$pages" add -A
             if git -C "$pages" diff --cached --quiet; then
               echo "Nothing changed."
