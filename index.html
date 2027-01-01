@@ -5,19 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lichtenwriter</title>
 <style>
-body { margin: 0; font: 18px/1.6 Georgia, serif; color: #222; background: #fff; }
-#toolbar { position: sticky; top: 0; display: flex; flex-wrap: wrap; gap: 4px; padding: 8px; background: #fff; border-bottom: 1px solid #ccc; }
-button { font: 14px system-ui, sans-serif; padding: 6px 10px; color: #222; background: #f4f4f4; border: 1px solid #ccc; border-radius: 4px; cursor: pointer; }
+body { margin: 0; font: 18px/1.6 Georgia, serif; color: #eceef2; background: #0c0c12; color-scheme: dark; }
+#toolbar { position: sticky; top: 0; display: flex; flex-wrap: wrap; gap: 4px; padding: 8px; background: #14151d; border-bottom: 1px solid #2c2e3a; }
+button { font: 14px system-ui, sans-serif; padding: 6px 10px; color: #eceef2; background: #1b1c26; border: 1px solid #2c2e3a; border-radius: 4px; cursor: pointer; }
+button:hover { background: #252735; }
 button:disabled { opacity: 0.4; cursor: default; }
 #readingToggle { margin-left: auto; }
 #editor, #reading { max-width: 40em; margin: 0 auto; padding: 24px; }
 #editor .cm-editor { min-height: 80vh; font: inherit; }
 #editor .cm-editor.cm-focused { outline: none; }
 #editor .cm-scroller { font: inherit; line-height: 1.6; }
-#editor .cm-content { padding: 0; caret-color: #222; }
+#editor .cm-content { padding: 0; caret-color: #eceef2; }
 #editor .cm-line { padding: 0; }
-#editor .cm-cursor { border-left-color: #222; }
-#editor .cm-selectionBackground, #editor .cm-focused .cm-selectionBackground { background: #cfe0f7; }
+#editor .cm-cursor { border-left-color: #eceef2; }
+#editor .cm-selectionBackground, #editor .cm-focused .cm-selectionBackground { background: #3b4a7a; }
+::selection { background: #3b4a7a; }
 .cm-h { font-weight: bold; line-height: 1.25; }
 .cm-h1 { font-size: 2em; padding-top: 0.3em !important; }
 .cm-h2 { font-size: 1.5em; padding-top: 0.3em !important; }
@@ -25,24 +27,26 @@ button:disabled { opacity: 0.4; cursor: default; }
 .cm-strong { font-weight: bold; }
 .cm-em { font-style: italic; }
 .cm-strike { text-decoration: line-through; }
-.cm-link { color: #1a5fb4; text-decoration: underline; }
-.cm-code, .cm-codeblock { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85em; background: #f4f4f4; }
+.cm-link { color: #8ab4f8; text-decoration: underline; }
+.cm-code, .cm-codeblock { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85em; background: #1b1c26; }
 .cm-codeblock { padding: 0 0.5em !important; }
-.cm-quote { border-left: 3px solid #ccc; padding-left: 1em !important; color: #555; }
+.cm-quote { border-left: 3px solid #3a3d4d; padding-left: 1em !important; color: #c3c6d0; }
 .cm-bullet { display: inline-block; min-width: 0.6em; }
-.cm-rule { display: inline-block; width: 100%; vertical-align: middle; border-top: 1px solid #ccc; }
+.cm-rule { display: inline-block; width: 100%; vertical-align: middle; border-top: 1px solid #3a3d4d; }
 #reading h1, #reading h2, #reading h3 { line-height: 1.25; }
-#reading blockquote { margin: 1em 0; padding-left: 1em; border-left: 3px solid #ccc; color: #555; }
-#reading code, #reading pre { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85em; background: #f4f4f4; }
+#reading blockquote { margin: 1em 0; padding-left: 1em; border-left: 3px solid #3a3d4d; color: #c3c6d0; }
+#reading code, #reading pre { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85em; background: #1b1c26; }
 #reading pre { padding: 0.75em; overflow-x: auto; }
 #reading pre code { background: none; }
-#reading a { color: #1a5fb4; }
+#reading a { color: #8ab4f8; }
 #reading img { max-width: 100%; }
 #reading table { border-collapse: collapse; }
-#reading th, #reading td { border: 1px solid #ccc; padding: 4px 8px; }
-dialog { font: 16px/1.5 system-ui, sans-serif; max-width: 22em; border: 1px solid #ccc; border-radius: 6px; }
+#reading th, #reading td { border: 1px solid #3a3d4d; padding: 4px 8px; }
+dialog { font: 16px/1.5 system-ui, sans-serif; max-width: 22em; color: #eceef2; background: #14151d; border: 1px solid #2c2e3a; border-radius: 6px; }
+dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
 dialog input, dialog button { box-sizing: border-box; width: 100%; font: inherit; padding: 8px; margin-top: 8px; }
-#signInMessage { color: #b00020; white-space: pre-wrap; }
+dialog input { color: #eceef2; background: #1b1c26; border: 1px solid #2c2e3a; border-radius: 4px; }
+#signInMessage { color: #ff8a80; white-space: pre-wrap; }
 </style>
 </head>
 <body>
