@@ -5,29 +5,62 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lichtenwriter</title>
 <style>
-body { margin: 0; font: 18px/1.6 Georgia, serif; color: #222; background: #fff; }
-#toolbar { position: sticky; top: 0; display: flex; flex-wrap: wrap; gap: 4px; padding: 8px; background: #fff; border-bottom: 1px solid #ccc; }
-button { font: 14px system-ui, sans-serif; padding: 6px 10px; color: #222; background: #f4f4f4; border: 1px solid #ccc; border-radius: 4px; cursor: pointer; }
-#export { margin-left: auto; }
-#editor { max-width: 40em; min-height: 80vh; margin: 0 auto; padding: 24px; outline: none; white-space: pre-wrap; overflow-wrap: anywhere; }
-h1, h2, h3 { line-height: 1.25; }
-blockquote { margin: 1em 0; padding-left: 1em; border-left: 3px solid #ccc; }
-dialog { font: 16px/1.5 system-ui, sans-serif; max-width: 22em; border: 1px solid #ccc; border-radius: 6px; }
+body { margin: 0; font: 18px/1.6 Georgia, serif; color: #eceef2; background: #0c0c12; color-scheme: dark; }
+#toolbar { position: sticky; top: 0; display: flex; flex-wrap: wrap; gap: 4px; padding: 8px; background: #14151d; border-bottom: 1px solid #2c2e3a; }
+button { font: 14px system-ui, sans-serif; padding: 6px 10px; color: #eceef2; background: #1b1c26; border: 1px solid #2c2e3a; border-radius: 4px; cursor: pointer; }
+button:hover { background: #252735; }
+button:disabled { opacity: 0.4; cursor: default; }
+#readingToggle { margin-left: auto; }
+#editor, #reading { max-width: 40em; margin: 0 auto; padding: 24px; }
+#editor .cm-editor { min-height: 80vh; font: inherit; }
+#editor .cm-editor.cm-focused { outline: none; }
+#editor .cm-scroller { font: inherit; line-height: 1.6; }
+#editor .cm-content { padding: 0; caret-color: #eceef2; }
+#editor .cm-line { padding: 0; }
+#editor .cm-cursor { border-left-color: #eceef2; }
+#editor .cm-selectionBackground, #editor .cm-focused .cm-selectionBackground { background: #3b4a7a; }
+::selection { background: #3b4a7a; }
+.cm-h { font-weight: bold; line-height: 1.25; }
+.cm-h1 { font-size: 2em; padding-top: 0.3em !important; }
+.cm-h2 { font-size: 1.5em; padding-top: 0.3em !important; }
+.cm-h3 { font-size: 1.17em; }
+.cm-strong { font-weight: bold; }
+.cm-em { font-style: italic; }
+.cm-strike { text-decoration: line-through; }
+.cm-link { color: #8ab4f8; text-decoration: underline; }
+.cm-code, .cm-codeblock { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85em; background: #1b1c26; }
+.cm-codeblock { padding: 0 0.5em !important; }
+.cm-quote { border-left: 3px solid #3a3d4d; padding-left: 1em !important; color: #c3c6d0; }
+.cm-bullet { display: inline-block; min-width: 0.6em; }
+.cm-rule { display: inline-block; width: 100%; vertical-align: middle; border-top: 1px solid #3a3d4d; }
+#reading h1, #reading h2, #reading h3 { line-height: 1.25; }
+#reading blockquote { margin: 1em 0; padding-left: 1em; border-left: 3px solid #3a3d4d; color: #c3c6d0; }
+#reading code, #reading pre { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85em; background: #1b1c26; }
+#reading pre { padding: 0.75em; overflow-x: auto; }
+#reading pre code { background: none; }
+#reading a { color: #8ab4f8; }
+#reading img { max-width: 100%; }
+#reading table { border-collapse: collapse; }
+#reading th, #reading td { border: 1px solid #3a3d4d; padding: 4px 8px; }
+dialog { font: 16px/1.5 system-ui, sans-serif; max-width: 22em; color: #eceef2; background: #14151d; border: 1px solid #2c2e3a; border-radius: 6px; }
+dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
 dialog input, dialog button { box-sizing: border-box; width: 100%; font: inherit; padding: 8px; margin-top: 8px; }
-#signInMessage { color: #b00020; white-space: pre-wrap; }
+dialog input { color: #eceef2; background: #1b1c26; border: 1px solid #2c2e3a; border-radius: 4px; }
+#signInMessage { color: #ff8a80; white-space: pre-wrap; }
 </style>
 </head>
 <body>
 <div id="toolbar">
   <button data-cmd="bold"><b>Bold</b></button>
   <button data-cmd="italic"><i>Italic</i></button>
-  <button data-cmd="formatBlock" data-arg="p">Text</button>
-  <button data-cmd="formatBlock" data-arg="h1">H1</button>
-  <button data-cmd="formatBlock" data-arg="h2">H2</button>
-  <button data-cmd="formatBlock" data-arg="h3">H3</button>
-  <button data-cmd="formatBlock" data-arg="blockquote">Quote</button>
-  <button data-cmd="insertUnorderedList">Bullets</button>
-  <button data-cmd="insertOrderedList">Numbers</button>
+  <button data-cmd="text">Text</button>
+  <button data-cmd="h1">H1</button>
+  <button data-cmd="h2">H2</button>
+  <button data-cmd="h3">H3</button>
+  <button data-cmd="quote">Quote</button>
+  <button data-cmd="bullets">Bullets</button>
+  <button data-cmd="numbers">Numbers</button>
+  <button id="readingToggle" title="Ctrl+E">Reading view</button>
   <button id="export">Export Markdown</button>
   <button id="signIn">Sign in</button>
 </div>
@@ -41,139 +74,10 @@ dialog input, dialog button { box-sizing: border-box; width: 100%; font: inherit
     <button type="button" id="signInCancel">Cancel</button>
   </form>
 </dialog>
-<div id="editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Document"><p><br></p></div>
+<div id="editor"></div>
+<div id="reading" hidden></div>
+<script type="module" src="editor.js"></script>
 <script>
-const editor = document.getElementById('editor');
-const BLOCKS = /^(P|DIV|H[1-6]|BLOCKQUOTE|UL|OL|LI)$/;
-
-document.execCommand('defaultParagraphSeparator', false, 'p');
-editor.focus();
-
-document.getElementById('toolbar').addEventListener('mousedown', e => e.preventDefault()); // keep the text selection
-for (const button of document.querySelectorAll('[data-cmd]')) {
-  button.onclick = () => {
-    editor.focus();
-    document.execCommand(button.dataset.cmd, false, button.dataset.arg);
-  };
-}
-
-editor.addEventListener('paste', e => {
-  e.preventDefault();
-  document.execCommand('insertText', false, e.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n'));
-});
-
-// Markdown has no underline.
-editor.addEventListener('beforeinput', e => {
-  if (e.inputType === 'formatUnderline') e.preventDefault();
-});
-
-// Collect the text under an inline node as runs of { text, bold, italic }.
-// Styles are read as displayed, because browsers mark them up in different ways.
-function collectRuns(node, runs) {
-  if (node.nodeName === 'BR') {
-    const last = runs[runs.length - 1];
-    runs.push({ text: '\n', bold: !!last && last.bold, italic: !!last && last.italic });
-  } else if (node.nodeType === Node.TEXT_NODE) {
-    const style = getComputedStyle(node.parentElement);
-    runs.push({
-      text: node.data.replace(/\u00a0/g, ' '),
-      bold: style.fontWeight >= 600 && !node.parentElement.closest('h1,h2,h3,h4,h5,h6'),
-      italic: style.fontStyle === 'italic',
-    });
-  } else {
-    for (const child of node.childNodes) collectRuns(child, runs);
-  }
-}
-
-function runsToMarkdown(runs) {
-  let out = '';
-  for (let i = 0; i < runs.length;) {
-    const reach = key => {
-      let end = i;
-      while (end < runs.length && runs[end][key]) end++;
-      return end;
-    };
-    const boldEnd = reach('bold'), italicEnd = reach('italic');
-    if (boldEnd === i && italicEnd === i) {
-      out += runs[i++].text;
-      continue;
-    }
-    const key = boldEnd >= italicEnd ? 'bold' : 'italic';
-    const end = Math.max(boldEnd, italicEnd);
-    const inner = runsToMarkdown(runs.slice(i, end).map(run => ({ ...run, [key]: false })));
-    const mark = key === 'bold' ? '**' : '*';
-    // Markers must touch the words, so spaces at the edges go outside them.
-    const [, before, words, after] = inner.match(/^(\s*)([^]*?)(\s*)$/);
-    out += before + (words && mark + words + mark) + after;
-    i = end;
-  }
-  return out;
-}
-
-function toBlocks(parent) {
-  const blocks = [];
-  let runs = [];
-  const flush = () => {
-    const text = runsToMarkdown(runs).trim().replace(/ *\n */g, '  \n');
-    if (text) blocks.push({ type: 'P', text });
-    runs = [];
-  };
-  const visit = node => {
-    if (!BLOCKS.test(node.nodeName)) {
-      if (node.querySelector && node.querySelector('p,div,h1,h2,h3,h4,h5,h6,blockquote,ul,ol')) node.childNodes.forEach(visit);
-      else collectRuns(node, runs);
-      return;
-    }
-    flush();
-    const type = node.nodeName;
-    if (type === 'UL' || type === 'OL') {
-      const items = [];
-      for (const child of node.children) {
-        const text = join(toBlocks(child), true);
-        if (text) items.push(text);
-      }
-      const text = items.map((item, n) => {
-        const mark = type === 'OL' ? `${n + 1}. ` : '- ';
-        return mark + item.replace(/\n(?=.)/g, '\n' + ' '.repeat(mark.length));
-      }).join('\n');
-      if (text) blocks.push({ type, text });
-    } else {
-      for (const block of toBlocks(node)) {
-        if (type[0] === 'H' && block.type === 'P') {
-          blocks.push({ type, text: '#'.repeat(type[1]) + ' ' + block.text.replace(/\s*\n/g, ' ') });
-        } else if (type === 'BLOCKQUOTE') {
-          blocks.push({ type, text: block.text.replace(/^/gm, '> ') });
-        } else {
-          blocks.push(block);
-        }
-      }
-    }
-  };
-  parent.childNodes.forEach(visit);
-  flush();
-  return blocks;
-}
-
-function join(blocks, inList) {
-  return blocks.reduce((out, block, i) => {
-    if (!i) return block.text;
-    const previous = blocks[i - 1].type;
-    let gap = '\n\n';
-    if (previous === 'BLOCKQUOTE' && block.type === 'BLOCKQUOTE') gap = '\n>\n';
-    else if (inList && /^[UO]L$/.test(block.type)) gap = '\n';
-    return out + gap + block.text;
-  }, '');
-}
-
-document.getElementById('export').onclick = () => {
-  const markdown = join(toBlocks(editor));
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([markdown && markdown + '\n'], { type: 'text/markdown' }));
-  link.download = 'document.md';
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-};
-
 // The Worker that holds the keys. It's the only address the password is sent to.
 // Put the Worker's address here (https://….workers.dev, without a slash at the end).
 const WORKER = "https://lichtenwriter.dsanosa.workers.dev";
