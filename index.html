@@ -11,15 +11,48 @@ button { font: 14px system-ui, sans-serif; padding: 6px 10px; color: #eceef2; ba
 button:hover { background: #252735; }
 button:disabled { opacity: 0.4; cursor: default; }
 #readingToggle { margin-left: auto; }
-#editor, #reading { max-width: 40em; margin: 0 auto; padding: 24px; }
-#editor .cm-editor { min-height: 80vh; font: inherit; }
-#editor .cm-editor.cm-focused { outline: none; }
-#editor .cm-scroller { font: inherit; line-height: 1.6; }
-#editor .cm-content { padding: 0; caret-color: #eceef2; }
-#editor .cm-line { padding: 0; }
-#editor .cm-cursor { border-left-color: #eceef2; }
-#editor .cm-selectionBackground, #editor .cm-focused .cm-selectionBackground { background: #3b4a7a; }
+#workspace { display: flex; align-items: flex-start; }
+#editor, #reading { flex: 1 1 auto; min-width: 0; max-width: 40em; margin: 0 auto; padding: 24px; }
+.doc .cm-editor { font: inherit; }
+#editor .cm-editor { min-height: 80vh; }
+.doc .cm-editor.cm-focused { outline: none; }
+.doc .cm-scroller { font: inherit; line-height: 1.6; }
+.doc .cm-content { padding: 0; caret-color: #eceef2; }
+.doc .cm-line { padding: 0; }
+.doc .cm-cursor { border-left-color: #eceef2; }
+.doc .cm-selectionBackground, .doc .cm-focused .cm-selectionBackground { background: #3b4a7a; }
 ::selection { background: #3b4a7a; }
+/* Sections: each is a card whose first line is its row. */
+#editor { --sec: #2c2e3a; }
+#editor .cm-sec-head, #editor .cm-sec-headmore, #editor .cm-sec-body, #editor .cm-sec-introrow {
+  padding-left: 14px !important; padding-right: 14px !important;
+  box-shadow: inset 1px 0 var(--sec), inset -1px 0 var(--sec);
+}
+#editor .cm-sec-head, #editor .cm-sec-introrow {
+  position: relative; padding-left: 34px !important; padding-right: 40px !important;
+  border-top: 14px solid transparent; background: #14151d padding-box;
+  box-shadow: inset 1px 0 var(--sec), inset -1px 0 var(--sec), inset 0 1px var(--sec);
+}
+#editor .cm-sec-headmore { background: #14151d; }
+#editor .cm-sec-head + .cm-sec-body, #editor .cm-sec-introrow + .cm-sec-body { padding-top: 6px !important; }
+#editor .cm-sec-end { padding-bottom: 8px !important; box-shadow: inset 1px 0 var(--sec), inset -1px 0 var(--sec), inset 0 -1px var(--sec); }
+#editor .cm-sec-head.cm-sec-end, #editor .cm-sec-introrow.cm-sec-end { box-shadow: inset 0 0 0 1px var(--sec); }
+#editor .cm-sec-open { --sec: #5a6fb3; }
+#editor .cm-sec-open.cm-sec-head, #editor .cm-sec-open.cm-sec-introrow, #editor .cm-sec-open.cm-sec-headmore { background-color: #1a2035; }
+#editor .cm-sec-introrow { font: bold 14px/1.6 system-ui, sans-serif; color: #8b8fa3; padding-top: 4px; padding-bottom: 4px; }
+#editor .cm-sec-body.cm-quote { border-left: 0; padding-left: 30px !important; background: linear-gradient(90deg, transparent 14px, #3a3d4d 14px 17px, transparent 17px); }
+.cm-sec-chevron, .cm-sec-panel { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 4px; color: #8b8fa3; cursor: pointer; }
+.cm-sec-chevron:hover, .cm-sec-panel:hover { color: #eceef2; background: #252735; }
+.cm-sec-chevron { position: absolute; left: 6px; top: calc(50% - 12px); }
+.cm-sec-chevron svg { transition: transform 0.12s; }
+.cm-sec-chevron.cm-sec-on svg { transform: rotate(90deg); }
+.cm-sec-panel { position: absolute; right: 8px; top: calc(50% - 12px); }
+.cm-sec-panel.cm-sec-on { color: #8ab4f8; }
+#side { flex: 0 0 min(45%, 34em); box-sizing: border-box; position: sticky; top: var(--toolbar, 49px); height: calc(100vh - var(--toolbar, 49px)); overflow: auto; padding: 0 24px 24px; background: #101118; border-left: 1px solid #2c2e3a; }
+#side[hidden], body.reading #side { display: none; }
+#sideHeader { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; margin: 0 -24px 16px; padding: 10px 16px 10px 24px; background: #101118; border-bottom: 1px solid #2c2e3a; font: 14px system-ui, sans-serif; color: #8b8fa3; }
+#sideTitle { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #eceef2; font-weight: bold; }
+#sideClose { padding: 2px 8px; }
 .cm-h { font-weight: bold; line-height: 1.25; }
 .cm-h1 { font-size: 2em; padding-top: 0.3em !important; }
 .cm-h2 { font-size: 1.5em; padding-top: 0.3em !important; }
@@ -74,8 +107,14 @@ dialog input { color: #eceef2; background: #1b1c26; border: 1px solid #2c2e3a; b
     <button type="button" id="signInCancel">Cancel</button>
   </form>
 </dialog>
-<div id="editor"></div>
-<div id="reading" hidden></div>
+<div id="workspace">
+  <div id="editor" class="doc"></div>
+  <div id="reading" hidden></div>
+  <aside id="side" hidden>
+    <div id="sideHeader"><span>Side view</span><span id="sideTitle"></span><button id="sideClose" title="Close (Esc)">Close</button></div>
+    <div id="sideEditor" class="doc"></div>
+  </aside>
+</div>
 <script type="module" src="editor.js"></script>
 <script>
 // The Worker that holds the keys. It's the only address the password is sent to.
