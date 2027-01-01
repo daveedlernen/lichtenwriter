@@ -1,13 +1,16 @@
-// A Cloudflare Worker that holds the OpenRouter keys, so nobody has to paste one into the app.
-// The app sends its requests here with a password, and this passes them on to OpenRouter with
-// the right key. README.md says how to set it up.
+// A Cloudflare Worker that holds the OpenRouter keys, so nobody has to paste one into the app. The
+// app sends its requests here with a password, and this passes them on to OpenRouter with the right
+// key. It also reads and edits this repository on GitHub, so the token never reaches the browser.
+// README.md says how to set it up.
 //
-// The keys and the password are secrets in the Worker's settings. They never go in this file:
+// These are secrets in the Worker's settings. They never go in this file:
 //   PASSWORD_...   what the app sends, one for each person, like PASSWORD_ANNA. At least 10
 //                  characters. Deleting it locks out only that person. PASSWORD alone works too
 //   LLM_KEY        for the responses in the threads
 //   STT_KEY        for speech to text. Can be missing
 //   TTS_KEY        for text to speech. Without it the app has no voice
+//   GITHUB_TOKEN   a fine-grained GitHub token for this repository only, with Contents set to read
+//                  and write. Everything but the files works without it
 
 const OPENROUTER = "https://openrouter.ai/api/v1";
 const PAGES = "https://daveedlernen.github.io";
@@ -23,6 +26,11 @@ const KEYS = {
 };
 const CAN_BE_MISSING = ["STT_KEY", "TTS_KEY"];
 const SHORTEST_PASSWORD = 10;
+
+const REPOSITORY = "https://api.github.com/repos/daveedlernen/lichtenwriter";
+// Every edit goes to this branch. When it doesn't exist, the first edit creates it from START_BRANCH.
+const EDIT_BRANCH = "lichtenwriter-edits";
+const START_BRANCH = "main";
 
 export default {
 	async fetch(request, env) {
@@ -53,35 +61,25 @@ async function answer(pathname, request, env) {
 	if (refused) {
 		return refused;
 	}
-
 	if (pathname === "/key" && request.method === "GET") {
 		return Response.json({ keys: await Promise.all(Object.values(KEYS).map((name) => checkKey(name, env))) });
 	}
-	const name = Object.hasOwn(KEYS, pathname) ? KEYS[pathname] : "";
-	if (!name || request.method !== "POST") {
-		return problem(404, "The Worker doesn't know this request.");
+	if (Object.hasOwn(KEYS, pathname) && request.method === "POST") {
+		return askOpenRouter(pathname, KEYS[pathname], request, env);
 	}
-	const key = (env[name] ?? "").trim();
-	if (!key) {
-		return problem(500, `${name} is missing in the Worker.`);
+	const tool = { "GET /files": listFiles, "GET /file": readFile, "POST /edit": editFile }[request.method + " " + pathname];
+	if (tool) {
+		try {
+			return Response.json(await tool(request, env));
+		} catch (error) {
+			// What askGitHub throws is already an answer.
+			if (error instanceof Response) {
+				return error;
+			}
+			throw error;
+		}
 	}
-
-	const reply = await fetch(OPENROUTER + pathname, {
-		method: "POST",
-		headers: { "Authorization": "Bearer " + key, "Content-Type": "application/json" },
-		body: request.body,
-	});
-	if (reply.ok) {
-		return pass(reply, reply.body);
-	}
-	const text = await reply.text();
-	// With little credit, OpenRouter also sends a 402 when two requests overlap. The key is fine
-	// then, so the app gets the status for "busy".
-	if (text.includes("in_flight_budget_exhausted")) {
-		return pass(new Response(null, { status: 429 }), text);
-	}
-	const wrong = whatsWrong(name, reply.status, text);
-	return wrong ? problem(502, wrong) : pass(reply, text);
+	return problem(404, "The Worker doesn't know this request.");
 }
 
 // Returns null when it's somebody's password, and otherwise the answer that says what's wrong.
@@ -101,40 +99,265 @@ async function checkPassword(sent, env) {
 	return null;
 }
 
-function pass(reply, body) {
+async function askOpenRouter(pathname, name, request, env) {
+	const key = (env[name] ?? "").trim();
+	if (!key) {
+		return problem(500, `${name} is missing in the Worker.`);
+	}
+	// A recording comes as a form, and its Content-Type says where the parts begin.
+	const type = request.headers.get("Content-Type") ?? "application/json";
+	const sent = await request.arrayBuffer();
+	const reply = await fetch(OPENROUTER + pathname, {
+		method: "POST",
+		headers: { "Authorization": "Bearer " + key, "Content-Type": type },
+		body: sent,
+	});
+	if (reply.status === 401) {
+		return problem(502, `OpenRouter doesn't accept ${name}.`);
+	}
+	let body = reply.body;
+	if (!reply.ok) {
+		body = await reply.text();
+		const refusal = whyRefused(body, Number(reply.headers.get("Retry-After")), name);
+		if (refusal) {
+			return problem(502, refusal + "\n\n" + await refusalDetails(pathname, type, sent, reply.status, body, key));
+		}
+	}
 	return new Response(body, {
 		status: reply.status,
 		headers: { "Content-Type": reply.headers.get("Content-Type") ?? "application/json" },
 	});
 }
 
-// The app shows what's in "worker" as it is.
-function problem(status, text) {
-	return Response.json({ worker: text }, { status });
-}
-
-// Returns "" when it isn't about the key.
-function whatsWrong(name, status, text) {
-	if (status === 401) {
-		return `OpenRouter doesn't accept ${name}.`;
-	}
-	if (status === 402 || (status === 403 && /limit/i.test(text))) {
-		return `${name} is out of credits, or has reached its limit.`;
-	}
-	return "";
-}
-
-// "problem" is "" when the key works.
+// Whether a key works, and what it has spent in dollars. "problem" is "" when it works, and "limit"
+// is null when the key has none.
 async function checkKey(name, env) {
 	const key = (env[name] ?? "").trim();
 	if (!key) {
 		return { name, problem: CAN_BE_MISSING.includes(name) ? "" : `${name} is missing in the Worker.` };
 	}
 	const reply = await fetch(OPENROUTER + "/key", { headers: { "Authorization": "Bearer " + key } });
-	if (!reply.ok) {
-		return { name, problem: whatsWrong(name, reply.status, await reply.text()) || `OpenRouter sent back error ${reply.status} for ${name}.` };
+	if (reply.status === 401) {
+		return { name, problem: `OpenRouter doesn't accept ${name}.` };
 	}
-	return { name, problem: "" };
+	if (!reply.ok) {
+		return { name, problem: `OpenRouter sent back error ${reply.status} for ${name}.` };
+	}
+	// Only these, because the answer has more about the key.
+	const { limit, limit_remaining, limit_reset, usage, usage_daily, usage_weekly, usage_monthly } = (await reply.json()).data;
+	const problem = limit !== null && limit_remaining !== null && limit_remaining <= 0 ? `${name} has reached its spending limit.` : "";
+	return { name, problem, limit, limit_remaining, limit_reset, usage, usage_daily, usage_weekly, usage_monthly };
+}
+
+// Says why OpenRouter refused a request over money. Returns null for anything else, and then the
+// page shows OpenRouter's own message.
+function whyRefused(text, seconds, name) {
+	let why;
+	try {
+		why = JSON.parse(text).error.metadata;
+	} catch {
+		return null;
+	}
+	switch (why?.limit_source) {
+		case "openrouter_in_flight_budget":
+			return "OpenRouter is still holding money for your recent requests. Try again in "
+				+ (seconds > 0 ? `${seconds} second${seconds === 1 ? "" : "s"}.` : "a moment.");
+		case "openrouter_credits":
+			return why.reason === "weight_exceeds_budget"
+				? "This request could cost more than OpenRouter allows with your balance. Lower Max tokens, use a cheaper model, or add credits."
+				: "Your OpenRouter balance can't cover this request. Add credits.";
+		case "openrouter_key_limit":
+			return `${name} has reached its spending limit.`;
+		default:
+			return null;
+	}
+}
+
+// For debugging a refusal over money: which request it was, what OpenRouter said, and what the
+// key has left according to OpenRouter, so the numbers can be compared with the Key usage screen.
+async function refusalDetails(pathname, type, sent, status, text, key) {
+	const lines = [`Request: ${pathname}, model ${await modelOf(type, sent) ?? "unknown"}`];
+	let error = {};
+	try {
+		error = JSON.parse(text).error ?? {};
+	} catch {}
+	lines.push(`OpenRouter: status ${status}${error.code ? `, code ${error.code}` : ""}, "${error.message ?? "no message"}"`);
+	const metadata = error.metadata ?? {};
+	const shown = Object.entries(metadata).filter(([, value]) => value === null || ["string", "number", "boolean"].includes(typeof value));
+	if (shown.length) {
+		lines.push("OpenRouter's details: " + shown.map(([name, value]) => `${name} ${value}`).join(", "));
+	}
+	try {
+		const answer = await fetch(OPENROUTER + "/key", { headers: { "Authorization": "Bearer " + key } });
+		if (answer.ok) {
+			const { limit, limit_remaining, limit_reset, usage, usage_daily } = (await answer.json()).data;
+			lines.push(`Key now: limit ${money(limit)}, left ${money(limit_remaining)}, resets ${limit_reset ?? "never"}, `
+				+ `used today ${money(usage_daily)}, used in all ${money(usage)}`);
+		} else {
+			lines.push(`Key now: OpenRouter sent back error ${answer.status} for the usage.`);
+		}
+	} catch {
+		lines.push("Key now: OpenRouter didn't answer about the usage.");
+	}
+	return lines.join("\n");
+}
+
+// The model the page asked for, from the JSON or from the recording's form.
+async function modelOf(type, sent) {
+	try {
+		if (type.startsWith("multipart/form-data")) {
+			return (await new Response(sent, { headers: { "Content-Type": type } }).formData()).get("model");
+		}
+		return JSON.parse(new TextDecoder().decode(sent)).model;
+	} catch {
+		return null;
+	}
+}
+
+function money(amount) {
+	return typeof amount === "number" ? "$" + amount.toFixed(4) : amount === null ? "none" : "unknown";
+}
+
+// The next three answer with { refused } when the model can do something about it, and the page
+// passes that on to the model.
+
+async function listFiles(request, env) {
+	const { name } = await findBranch(env);
+	const { body } = await askGitHub(env, `/git/trees/${name}?recursive=1`);
+	return { files: body.tree.filter(({ type }) => type === "blob").map(({ path }) => path) };
+}
+
+async function readFile(request, env) {
+	const path = new URL(request.url).searchParams.get("path") ?? "";
+	const { name } = await findBranch(env);
+	const { text, refused } = await getFile(env, path, name);
+	if (refused) {
+		return { refused };
+	}
+	return text === null ? { refused: `There's no file ${path}.` } : { text };
+}
+
+// Replaces "old" with "new" and commits it, or creates the file when "old" is empty.
+async function editFile(request, env) {
+	const { path, old, new: changed, message } = await request.json();
+	if (![path, old, changed].every((value) => typeof value === "string")) {
+		return { refused: "path, old_text and new_text all have to be text." };
+	}
+	if (path.startsWith(".github/workflows/")) {
+		return { refused: "Files in .github/workflows can't be changed from here." };
+	}
+	const branch = await findBranch(env);
+	const { text, sha, refused } = await getFile(env, path, branch.name);
+	if (refused) {
+		return { refused };
+	}
+	if (text === null && old) {
+		return { refused: `There's no file ${path}. To create it, leave old_text empty.` };
+	}
+	if (text !== null && !old) {
+		return { refused: `${path} already exists, so old_text can't be empty.` };
+	}
+	if (old === changed) {
+		return { refused: "old_text and new_text are the same, so there's nothing to change." };
+	}
+	const start = text === null ? 0 : text.indexOf(old);
+	if (start === -1) {
+		return { refused: `old_text isn't in ${path}. Read the file again and copy the text exactly.` };
+	}
+	if (text !== null && text.lastIndexOf(old) !== start) {
+		return { refused: `old_text is in ${path} more than once. Include more of the text around it.` };
+	}
+	if (branch.name !== EDIT_BRANCH) {
+		// 422 means that another edit has just created it.
+		await askGitHub(env, "/git/refs", { ref: "refs/heads/" + EDIT_BRANCH, sha: branch.sha }, "POST", [422]);
+	}
+	const whole = text === null ? changed : text.slice(0, start) + changed + text.slice(start + old.length);
+	const { status, body } = await askGitHub(env, "/contents/" + encodePath(path), {
+		message: (typeof message === "string" && message.trim()) || "Edit " + path,
+		content: toBase64(whole),
+		branch: EDIT_BRANCH,
+		sha,
+	}, "PUT", [409, 422]);
+	if (status === 409) {
+		return { refused: `${path} changed on GitHub in the meantime. Read it again.` };
+	}
+	if (status === 422) {
+		return { refused: `GitHub didn't accept the edit: ${body?.message}` };
+	}
+	return { commit: { path, url: body.commit.html_url } };
+}
+
+// The branch to read from, with its newest commit.
+async function findBranch(env) {
+	for (const name of [EDIT_BRANCH, START_BRANCH]) {
+		const { status, body } = await askGitHub(env, "/git/ref/heads/" + name, null, "GET", [404]);
+		if (status !== 404) {
+			return { name, sha: body.object.sha };
+		}
+	}
+	throw problem(502, `GitHub has no branch ${START_BRANCH}, or GITHUB_TOKEN isn't for this repository.`);
+}
+
+// "text" is null when there's no such file.
+async function getFile(env, path, branch) {
+	// A ".." would lead out of the files, to GitHub's other addresses.
+	if (path.split("/").some((part) => ["", ".", ".."].includes(part))) {
+		return { refused: "This isn't a path of a file. A path looks like worker/worker.js." };
+	}
+	const { status, body } = await askGitHub(env, `/contents/${encodePath(path)}?ref=${branch}`, null, "GET", [404]);
+	if (status === 404) {
+		return { text: null };
+	}
+	if (body.type !== "file") {
+		return { refused: `${path} isn't a file.` };
+	}
+	if (body.encoding !== "base64") {
+		return { refused: `${path} is too big to read.` };
+	}
+	try {
+		const bytes = Uint8Array.from(atob(body.content.replace(/\s/g, "")), (letter) => letter.charCodeAt(0));
+		return { text: new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes), sha: body.sha };
+	} catch {
+		return { refused: `${path} isn't a text file.` };
+	}
+}
+
+// Statuses in "expected" are returned. Any other error stops the work.
+async function askGitHub(env, path, data, method = "GET", expected = []) {
+	const token = (env.GITHUB_TOKEN ?? "").trim();
+	if (!token) {
+		throw problem(500, "GITHUB_TOKEN is missing in the Worker.");
+	}
+	const reply = await fetch(REPOSITORY + path, {
+		method,
+		headers: { "Authorization": "Bearer " + token, "Accept": "application/vnd.github+json", "User-Agent": "lichtenwriter" },
+		...(data ? { body: JSON.stringify(data) } : {}),
+	});
+	if (reply.status === 401) {
+		throw problem(502, "GitHub doesn't accept GITHUB_TOKEN. It may have expired.");
+	}
+	const body = await reply.json().catch(() => null);
+	if (!reply.ok && !expected.includes(reply.status)) {
+		throw problem(502, `GitHub sent back error ${reply.status}: ${body?.message ?? "no reason given"}`);
+	}
+	return { status: reply.status, body };
+}
+
+function encodePath(path) {
+	return path.split("/").map(encodeURIComponent).join("/");
+}
+
+function toBase64(text) {
+	let letters = "";
+	for (const byte of new TextEncoder().encode(text)) {
+		letters += String.fromCharCode(byte);
+	}
+	return btoa(letters);
+}
+
+// The pages show what's in "worker" as it is.
+function problem(status, text) {
+	return Response.json({ worker: text }, { status });
 }
 
 // Takes equally long wherever the first difference is, so nobody can guess it letter by letter.
@@ -144,33 +367,27 @@ async function same(a, b) {
 	return x.reduce((difference, byte, i) => difference | (byte ^ y[i]), 0) === 0;
 }
 
-// The Worker's own page. You enter the password once in each browser. Then it opens the
-// app with the password, which the app remembers. If something's wrong with a key, it says so and
-// stays open.
+// The Worker's own page only picks a branch and opens it. The app asks for the password itself
+// and keeps it, so the password is never in an address or in the browser's history.
 // The branch list is every branch with a published page, asked from GitHub each time the page opens.
 // It starts on main, or with "?branch=ui" at the end of the address on that branch.
 const PAGE = `<!DOCTYPE html>
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lichtenwriter keys</title>
+<title>Lichtenwriter</title>
 <style>
 	body { font: 18px/1.5 system-ui, sans-serif; max-width: 460px; margin: 40px auto; padding: 0 16px; background: #0c0c12; color: #eceef2; }
-	input, select, button { box-sizing: border-box; width: 100%; font: inherit; padding: 12px; margin-top: 12px; border-radius: 6px; border: 1px solid #5a5d6b; }
-	input, select { background: #1b1c26; color: inherit; }
+	select, button { box-sizing: border-box; width: 100%; font: inherit; padding: 12px; margin-top: 12px; border-radius: 6px; border: 1px solid #5a5d6b; }
+	select { background: #1b1c26; color: inherit; }
 	button { background: #eceef2; color: #0c0c12; font-weight: 600; }
-	#message { color: #ff9d94; }
 </style>
 <h1>Lichtenwriter</h1>
 <form id="form">
-	<input type="text" name="username" value="lichtenwriter" autocomplete="username" hidden>
-	<label for="password">Password</label>
-	<input id="password" type="password" autocomplete="current-password" required autofocus>
-	<label for="branch" style="display: block; margin-top: 12px">Branch</label>
+	<label for="branch">Branch</label>
 	<select id="branch"></select>
-	<button>Continue</button>
+	<button>Open</button>
 </form>
-<p id="message" role="alert"></p>
 <script>
 	const get = (id) => document.getElementById(id);
 	const first = new URLSearchParams(location.search).get("branch") || "main";
@@ -183,28 +400,9 @@ const PAGE = `<!DOCTYPE html>
 		get("branch").replaceChildren(...[...new Set([first, ...branches])].sort().map((name) => new Option(name)));
 		get("branch").value = chosen;
 	}).catch(() => {});
-	get("form").addEventListener("submit", async (event) => {
+	get("form").addEventListener("submit", (event) => {
 		event.preventDefault();
-		const password = get("password").value.trim();
-		get("message").textContent = "";
-		let reply;
-		try {
-			reply = await (await fetch("/key", { headers: { "Authorization": "Bearer " + password } })).json();
-		} catch {
-			get("message").textContent = "That didn't work. Try again.";
-			return;
-		}
-		if (!reply.keys) {
-			get("message").textContent = reply.worker;
-			return;
-		}
-		const problems = reply.keys.map((key) => key.problem).filter(Boolean);
-		if (problems.length) {
-			get("message").textContent = problems.join(" ");
-			return;
-		}
-		location.href = "${APP}" + get("branch").value.split("/").map(encodeURIComponent).join("/") + "/#worker="
-			+ encodeURIComponent(location.origin) + "&password=" + encodeURIComponent(password);
+		location.href = "${APP}" + get("branch").value.split("/").map(encodeURIComponent).join("/") + "/";
 	});
 </script>
 </html>`;
