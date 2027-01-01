@@ -5,16 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lichtenwriter</title>
 <style>
-body { margin: 0; font: 18px/1.6 Georgia, serif; color: #222; background: #fff; }
-#toolbar { position: sticky; top: 0; display: flex; flex-wrap: wrap; gap: 4px; padding: 8px; background: #fff; border-bottom: 1px solid #ccc; }
-button { font: 14px system-ui, sans-serif; padding: 6px 10px; color: #222; background: #f4f4f4; border: 1px solid #ccc; border-radius: 4px; cursor: pointer; }
+body { margin: 0; font: 18px/1.6 Georgia, serif; color: #eceef2; background: #0c0c12; color-scheme: dark; }
+#toolbar { position: sticky; top: 0; display: flex; flex-wrap: wrap; gap: 4px; padding: 8px; background: #14151d; border-bottom: 1px solid #2c2e3a; }
+button { font: 14px system-ui, sans-serif; padding: 6px 10px; color: #eceef2; background: #1b1c26; border: 1px solid #2c2e3a; border-radius: 4px; cursor: pointer; }
+button:hover { background: #252735; }
 #export { margin-left: auto; }
-#editor { max-width: 40em; min-height: 80vh; margin: 0 auto; padding: 24px; outline: none; white-space: pre-wrap; overflow-wrap: anywhere; }
+#editor { max-width: 40em; min-height: 80vh; margin: 0 auto; padding: 24px; outline: none; white-space: pre-wrap; overflow-wrap: anywhere; caret-color: #eceef2; }
 h1, h2, h3 { line-height: 1.25; }
-blockquote { margin: 1em 0; padding-left: 1em; border-left: 3px solid #ccc; }
-dialog { font: 16px/1.5 system-ui, sans-serif; max-width: 22em; border: 1px solid #ccc; border-radius: 6px; }
+blockquote { margin: 1em 0; padding-left: 1em; border-left: 3px solid #3a3d4d; color: #c3c6d0; }
+::selection { background: #3b4a7a; }
+dialog { font: 16px/1.5 system-ui, sans-serif; max-width: 22em; color: #eceef2; background: #14151d; border: 1px solid #2c2e3a; border-radius: 6px; }
+dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
 dialog input, dialog button { box-sizing: border-box; width: 100%; font: inherit; padding: 8px; margin-top: 8px; }
-#signInMessage { color: #b00020; white-space: pre-wrap; }
+dialog input { color: #eceef2; background: #1b1c26; border: 1px solid #2c2e3a; border-radius: 4px; }
+#signInMessage { color: #ff8a80; white-space: pre-wrap; }
 </style>
 </head>
 <body>
