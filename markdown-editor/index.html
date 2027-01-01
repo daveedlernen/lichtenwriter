@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lichtenwriter</title>
+<style>
+body { margin: 0; font: 18px/1.6 Georgia, serif; color: #222; background: #fff; }
+#toolbar { position: sticky; top: 0; display: flex; flex-wrap: wrap; gap: 4px; padding: 8px; background: #fff; border-bottom: 1px solid #ccc; }
+button { font: 14px system-ui, sans-serif; padding: 6px 10px; color: #222; background: #f4f4f4; border: 1px solid #ccc; border-radius: 4px; cursor: pointer; }
+button:disabled { opacity: 0.4; cursor: default; }
+#readingToggle { margin-left: auto; }
+#editor, #reading { max-width: 40em; margin: 0 auto; padding: 24px; }
+#editor .cm-editor { min-height: 80vh; font: inherit; }
+#editor .cm-editor.cm-focused { outline: none; }
+#editor .cm-scroller { font: inherit; line-height: 1.6; }
+#editor .cm-content { padding: 0; caret-color: #222; }
+#editor .cm-line { padding: 0; }
+#editor .cm-cursor { border-left-color: #222; }
+#editor .cm-selectionBackground, #editor .cm-focused .cm-selectionBackground { background: #cfe0f7; }
+.cm-h { font-weight: bold; line-height: 1.25; }
+.cm-h1 { font-size: 2em; padding-top: 0.3em !important; }
+.cm-h2 { font-size: 1.5em; padding-top: 0.3em !important; }
+.cm-h3 { font-size: 1.17em; }
+.cm-strong { font-weight: bold; }
+.cm-em { font-style: italic; }
+.cm-strike { text-decoration: line-through; }
+.cm-link { color: #1a5fb4; text-decoration: underline; }
+.cm-code, .cm-codeblock { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85em; background: #f4f4f4; }
+.cm-codeblock { padding: 0 0.5em !important; }
+.cm-quote { border-left: 3px solid #ccc; padding-left: 1em !important; color: #555; }
+.cm-bullet { display: inline-block; min-width: 0.6em; }
+.cm-rule { display: inline-block; width: 100%; vertical-align: middle; border-top: 1px solid #ccc; }
+#reading h1, #reading h2, #reading h3 { line-height: 1.25; }
+#reading blockquote { margin: 1em 0; padding-left: 1em; border-left: 3px solid #ccc; color: #555; }
+#reading code, #reading pre { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85em; background: #f4f4f4; }
+#reading pre { padding: 0.75em; overflow-x: auto; }
+#reading pre code { background: none; }
+#reading a { color: #1a5fb4; }
+#reading img { max-width: 100%; }
+#reading table { border-collapse: collapse; }
+#reading th, #reading td { border: 1px solid #ccc; padding: 4px 8px; }
+dialog { font: 16px/1.5 system-ui, sans-serif; max-width: 22em; border: 1px solid #ccc; border-radius: 6px; }
+dialog input, dialog button { box-sizing: border-box; width: 100%; font: inherit; padding: 8px; margin-top: 8px; }
+#signInMessage { color: #b00020; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<div id="toolbar">
+  <button data-cmd="bold"><b>Bold</b></button>
+  <button data-cmd="italic"><i>Italic</i></button>
+  <button data-cmd="text">Text</button>
+  <button data-cmd="h1">H1</button>
+  <button data-cmd="h2">H2</button>
+  <button data-cmd="h3">H3</button>
+  <button data-cmd="quote">Quote</button>
+  <button data-cmd="bullets">Bullets</button>
+  <button data-cmd="numbers">Numbers</button>
+  <button id="readingToggle" title="Ctrl+E">Reading view</button>
+  <button id="export">Export Markdown</button>
+  <button id="signIn">Sign in</button>
+</div>
+<dialog id="signInDialog">
+  <form id="signInForm">
+    <input type="text" name="username" value="lichtenwriter" autocomplete="username" hidden>
+    <label for="password">Password for the Worker</label>
+    <input id="password" type="password" autocomplete="current-password" required>
+    <p id="signInMessage" role="alert"></p>
+    <button>Sign in</button>
+    <button type="button" id="signInCancel">Cancel</button>
+  </form>
+</dialog>
+<div id="editor"></div>
+<div id="reading" hidden></div>
+<script type="module" src="editor.js"></script>
+<script>
+// The Worker that holds the keys. It's the only address the password is sent to.
+// Put the Worker's address here (https://….workers.dev, without a slash at the end).
+const WORKER = "https://lichtenwriter.dsanosa.workers.dev";
+// Pages on daveedlernen.github.io share this storage, so the password works on every branch.
+const SAVED_PASSWORD = "lichtenwriter_password";
+
+// Older Worker pages put the password in the address. It's taken out and not used, so the
+// password is only ever typed into the form below.
+if (/(^|[#&])password=/.test(location.hash)) {
+  history.replaceState(null, '', location.pathname + location.search);
+}
+
+const signInDialog = document.getElementById('signInDialog');
+const signInMessage = document.getElementById('signInMessage');
+const signInButton = document.getElementById('signIn');
+
+function showSignedIn() {
+  signInButton.textContent = localStorage.getItem(SAVED_PASSWORD) ? 'Sign out' : 'Sign in';
+}
+showSignedIn();
+
+signInButton.onclick = () => {
+  if (localStorage.getItem(SAVED_PASSWORD)) {
+    localStorage.removeItem(SAVED_PASSWORD);
+    showSignedIn();
+    return;
+  }
+  signInMessage.textContent = '';
+  signInDialog.showModal();
+};
+document.getElementById('signInCancel').onclick = () => signInDialog.close();
+
+document.getElementById('signInForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const password = document.getElementById('password').value.trim();
+  if (!WORKER) {
+    signInMessage.textContent = "This page doesn't have the Worker's address yet.";
+    return;
+  }
+  let reply;
+  try {
+    reply = await (await fetch(WORKER + '/key', { headers: { Authorization: 'Bearer ' + password } })).json();
+  } catch {
+    signInMessage.textContent = "That didn't work. Try again.";
+    return;
+  }
+  if (!reply.keys) {
+    signInMessage.textContent = reply.worker;
+    return;
+  }
+  localStorage.setItem(SAVED_PASSWORD, password);
+  document.getElementById('password').value = '';
+  showSignedIn();
+  const problems = reply.keys.map(key => key.problem).filter(Boolean);
+  if (problems.length) {
+    signInMessage.textContent = 'Signed in, but: ' + problems.join(' ');
+  } else {
+    signInDialog.close();
+  }
+});
+
+// Sends a request to the Worker with the saved password. If the Worker no longer accepts it,
+// the password is forgotten and the sign-in opens again.
+async function askWorker(path, options = {}) {
+  const password = localStorage.getItem(SAVED_PASSWORD);
+  if (!WORKER || !password) {
+    signInDialog.showModal();
+    throw new Error('Not signed in');
+  }
+  const reply = await fetch(WORKER + path, {
+    ...options,
+    headers: { ...options.headers, Authorization: 'Bearer ' + password },
+  });
+  if (reply.status === 401) {
+    localStorage.removeItem(SAVED_PASSWORD);
+    showSignedIn();
+    signInMessage.textContent = 'The Worker no longer accepts this password.';
+    signInDialog.showModal();
+  }
+  return reply;
+}
+</script>
+</body>
+</html>
