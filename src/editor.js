@@ -5,7 +5,7 @@
 // index.html loads editor.js, which is this file bundled with its libraries.
 // After changing this file, run `npm install` once and then `npm run build`.
 
-import { EditorState, EditorSelection, StateField, StateEffect, Annotation } from '@codemirror/state';
+import { EditorState, EditorSelection, StateField, StateEffect, Annotation, Transaction } from '@codemirror/state';
 import {
   EditorView, Decoration, ViewPlugin, WidgetType, keymap, drawSelection,
 } from '@codemirror/view';
@@ -496,7 +496,7 @@ function showInSide(text) {
          old[old.length - 1 - end] === text[text.length - 1 - end]) end++;
   sideView.dispatch({
     changes: { from: start, to: old.length - end, insert: text.slice(start, text.length - end) },
-    annotations: [fromMain.of(true), EditorState.addToHistory.of(false)],
+    annotations: [fromMain.of(true), Transaction.addToHistory.of(false)],
   });
 }
 
