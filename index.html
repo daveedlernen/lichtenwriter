@@ -3,45 +3,45 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lichtenwriter</title>
+<title>Lichtenwriter: thread AI permissions</title>
 <style>
 body { margin: 0; font: 18px/1.6 Georgia, serif; color: #eceef2; background: #0c0c12; color-scheme: dark; }
-#toolbar { position: sticky; top: 0; display: flex; flex-wrap: wrap; gap: 4px; padding: 8px; background: #14151d; border-bottom: 1px solid #2c2e3a; }
+#toolbar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; padding: 8px; background: #14151d; border-bottom: 1px solid #2c2e3a; font: 14px system-ui, sans-serif; }
+#toolbar span { color: #a0a3b1; }
+#signIn { margin-left: auto; }
 button { font: 14px system-ui, sans-serif; padding: 6px 10px; color: #eceef2; background: #1b1c26; border: 1px solid #2c2e3a; border-radius: 4px; cursor: pointer; }
 button:hover { background: #252735; }
 button:disabled { opacity: 0.4; cursor: default; }
-#readingToggle { margin-left: auto; }
-#editor, #reading { max-width: 40em; margin: 0 auto; padding: 24px; }
-#editor .cm-editor { min-height: 80vh; font: inherit; }
-#editor .cm-editor.cm-focused { outline: none; }
-#editor .cm-scroller { font: inherit; line-height: 1.6; }
-#editor .cm-content { padding: 0; caret-color: #eceef2; }
-#editor .cm-line { padding: 0; }
-#editor .cm-cursor { border-left-color: #eceef2; }
-#editor .cm-selectionBackground, #editor .cm-focused .cm-selectionBackground { background: #3b4a7a; }
-::selection { background: #3b4a7a; }
-.cm-h { font-weight: bold; line-height: 1.25; }
-.cm-h1 { font-size: 2em; padding-top: 0.3em !important; }
-.cm-h2 { font-size: 1.5em; padding-top: 0.3em !important; }
-.cm-h3 { font-size: 1.17em; }
-.cm-strong { font-weight: bold; }
-.cm-em { font-style: italic; }
-.cm-strike { text-decoration: line-through; }
-.cm-link { color: #8ab4f8; text-decoration: underline; }
-.cm-code, .cm-codeblock { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85em; background: #1b1c26; }
-.cm-codeblock { padding: 0 0.5em !important; }
-.cm-quote { border-left: 3px solid #3a3d4d; padding-left: 1em !important; color: #c3c6d0; }
-.cm-bullet { display: inline-block; min-width: 0.6em; }
-.cm-rule { display: inline-block; width: 100%; vertical-align: middle; border-top: 1px solid #3a3d4d; }
-#reading h1, #reading h2, #reading h3 { line-height: 1.25; }
-#reading blockquote { margin: 1em 0; padding-left: 1em; border-left: 3px solid #3a3d4d; color: #c3c6d0; }
-#reading code, #reading pre { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85em; background: #1b1c26; }
-#reading pre { padding: 0.75em; overflow-x: auto; }
-#reading pre code { background: none; }
-#reading a { color: #8ab4f8; }
-#reading img { max-width: 100%; }
-#reading table { border-collapse: collapse; }
-#reading th, #reading td { border: 1px solid #3a3d4d; padding: 4px 8px; }
+#layout { display: flex; flex-wrap: wrap; gap: 32px; max-width: 72em; margin: 0 auto; padding: 24px; }
+#doc { flex: 1 1 24em; max-width: 40em; }
+#threads { flex: 1 1 22em; display: flex; flex-direction: column; gap: 16px; font: 15px/1.5 system-ui, sans-serif; }
+.block { position: relative; padding: 2px 8px; margin: 0 -8px 1em; border-radius: 4px; border-left: 3px solid transparent; }
+.block h2 { margin: 0; line-height: 1.25; }
+.block p { margin: 0; }
+.block.lit { background: #161826; border-left-color: #8ab4f8; }
+.marks { font: 12px system-ui, sans-serif; margin-top: 2px; }
+.marks button { font-size: 12px; padding: 1px 6px; margin-right: 4px; color: #8ab4f8; }
+.thread { border: 1px solid #2c2e3a; border-radius: 6px; background: #14151d; padding: 12px; }
+.thread.lit { border-color: #8ab4f8; }
+.thread header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.thread header b { font-size: 15px; }
+.thread header small { color: #a0a3b1; flex: 1; }
+.switch { display: inline-flex; border: 1px solid #2c2e3a; border-radius: 4px; overflow: hidden; }
+.switch button { border: 0; border-radius: 0; padding: 4px 10px; }
+.switch button[aria-pressed="true"] { background: #3b4a7a; }
+textarea { box-sizing: border-box; width: 100%; font: 15px/1.5 system-ui, sans-serif; color: #eceef2; background: #1b1c26; border: 1px solid #2c2e3a; border-radius: 4px; padding: 8px; resize: vertical; }
+.perms { border: 1px solid #2c2e3a; border-radius: 4px; padding: 6px 10px; margin-bottom: 8px; }
+.perms legend { color: #a0a3b1; font-size: 13px; padding: 0 4px; }
+.perms label { display: block; }
+.next { color: #a0a3b1; font-size: 13px; margin: -4px 0 8px; }
+.log { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.msg { padding: 6px 10px; border-radius: 6px; white-space: pre-wrap; }
+.msg.user { align-self: flex-end; background: #2a3354; max-width: 85%; }
+.msg.assistant { align-self: flex-start; background: #1b1c26; max-width: 95%; }
+.msg.note { align-self: center; color: #a0a3b1; font-size: 13px; }
+.msg.error { align-self: stretch; color: #ff8a80; font-size: 13px; }
+.send { display: flex; gap: 6px; align-items: flex-end; }
+.send textarea { flex: 1; }
 dialog { font: 16px/1.5 system-ui, sans-serif; max-width: 22em; color: #eceef2; background: #14151d; border: 1px solid #2c2e3a; border-radius: 6px; }
 dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
 dialog input, dialog button { box-sizing: border-box; width: 100%; font: inherit; padding: 8px; margin-top: 8px; }
@@ -51,17 +51,8 @@ dialog input { color: #eceef2; background: #1b1c26; border: 1px solid #2c2e3a; b
 </head>
 <body>
 <div id="toolbar">
-  <button data-cmd="bold"><b>Bold</b></button>
-  <button data-cmd="italic"><i>Italic</i></button>
-  <button data-cmd="text">Text</button>
-  <button data-cmd="h1">H1</button>
-  <button data-cmd="h2">H2</button>
-  <button data-cmd="h3">H3</button>
-  <button data-cmd="quote">Quote</button>
-  <button data-cmd="bullets">Bullets</button>
-  <button data-cmd="numbers">Numbers</button>
-  <button id="readingToggle" title="Ctrl+E">Reading view</button>
-  <button id="export">Export Markdown</button>
+  <strong>Thread AI permissions</strong>
+  <span>A fixed sample document with threads. Each thread is Notes or an AI chat that only knows what you tick.</span>
   <button id="signIn">Sign in</button>
 </div>
 <dialog id="signInDialog">
@@ -74,9 +65,10 @@ dialog input { color: #eceef2; background: #1b1c26; border: 1px solid #2c2e3a; b
     <button type="button" id="signInCancel">Cancel</button>
   </form>
 </dialog>
-<div id="editor"></div>
-<div id="reading" hidden></div>
-<script type="module" src="editor.js"></script>
+<div id="layout">
+  <div id="doc"></div>
+  <div id="threads"></div>
+</div>
 <script>
 // The Worker that holds the keys. It's the only address the password is sent to.
 // Put the Worker's address here (https://….workers.dev, without a slash at the end).
@@ -159,6 +151,251 @@ async function askWorker(path, options = {}) {
   }
   return reply;
 }
+</script>
+<script>
+// The model the AI chats ask OpenRouter for.
+const MODEL = "anthropic/claude-sonnet-4.5";
+
+// The fixed sample document. Each block is a heading or a paragraph.
+const blocks = [
+  { kind: 'h2', text: 'Keeping a waste book' },
+  { kind: 'p', text: 'A waste book is a notebook for everything that comes to mind during the day: a sentence overheard on the tram, a half-formed argument, a figure worth checking. Nothing in it has to be good. It only has to be written down before it is gone.' },
+  { kind: 'p', text: 'The trouble starts when the notebook fills up. Pages of fragments sit side by side with no order, and the good ones are as hard to find as the bad ones. Most people stop here and start a new notebook.' },
+  { kind: 'p', text: 'The fix is a second pass. Once a week, read the fragments again and copy the few that still seem alive into a clean draft, next to whatever they belong with. The waste book stays messy; the draft is where the thinking gets done.' },
+];
+
+// The prebuilt threads, each attached to one block. New AI chats know only their own block.
+const threads = [
+  { id: 'A', block: 1, mode: 'notes', notes: 'Maybe open with a real example of a fragment instead of the definition.', chat: [], draft: '' },
+  { id: 'B', block: 2, mode: 'notes', notes: 'Is "most people stop here" true? Feels like a guess. Either find something or soften it.', chat: [], draft: '' },
+  { id: 'C', block: 3, mode: 'notes', notes: 'Once a week is arbitrary. Say why weekly, or leave the interval to the reader.', chat: [], draft: '' },
+];
+for (const thread of threads) {
+  thread.perms = { block: true, doc: false, threads: Object.fromEntries(threads.filter(t => t !== thread).map(t => [t.id, false])) };
+}
+
+function blockLabel(i) {
+  return blocks[i].kind === 'h2' ? 'the heading' : '¶' + i;
+}
+
+// What the AI is given, as one system message, built only from what's ticked.
+function contextFor(thread) {
+  const parts = [];
+  if (thread.perms.block) {
+    parts.push('[The block this thread is attached to]\n' + blocks[thread.block].text);
+  }
+  if (thread.perms.doc) {
+    parts.push('[The whole document]\n' + blocks.map(b => (b.kind === 'h2' ? '## ' : '') + b.text).join('\n\n'));
+  }
+  for (const other of threads) {
+    if (other !== thread && thread.perms.threads[other.id]) {
+      parts.push(`[Thread ${other.id}, attached to ${blockLabel(other.block)}]\n` + other.notes);
+    }
+  }
+  return parts.join('\n\n');
+}
+
+// The whole request: the context if anything is ticked, then the chat history.
+function messagesFor(thread) {
+  const context = contextFor(thread);
+  const history = thread.chat.map(({ role, content }) => ({ role, content }));
+  return context ? [{ role: 'system', content: context }, ...history] : history;
+}
+
+function nextLine(thread) {
+  const granted = [];
+  if (thread.perms.block) granted.push('this block');
+  if (thread.perms.doc) granted.push('the whole document');
+  for (const other of threads) {
+    if (other !== thread && thread.perms.threads[other.id]) granted.push(`Thread ${other.id}`);
+  }
+  const n = thread.chat.length;
+  const history = n ? `the chat so far (${n} message${n === 1 ? '' : 's'})` : 'no chat history yet';
+  return granted.length
+    ? `Next request includes: ${granted.join(', ')}, and ${history}, plus your new message.`
+    : `Next request includes: nothing from the document or other threads, ${history}, plus your new message.`;
+}
+
+const docEl = document.getElementById('doc');
+const threadsEl = document.getElementById('threads');
+
+function light(thread, on) {
+  document.querySelector(`.block[data-i="${thread.block}"]`).classList.toggle('lit', on);
+  document.querySelector(`.thread[data-id="${thread.id}"]`).classList.toggle('lit', on);
+}
+
+function renderDoc() {
+  docEl.replaceChildren(...blocks.map((block, i) => {
+    const el = document.createElement('div');
+    el.className = 'block';
+    el.dataset.i = i;
+    const text = document.createElement(block.kind);
+    text.textContent = block.text;
+    el.append(text);
+    const attached = threads.filter(t => t.block === i);
+    if (attached.length) {
+      const marks = document.createElement('div');
+      marks.className = 'marks';
+      for (const thread of attached) {
+        const b = document.createElement('button');
+        b.textContent = 'Thread ' + thread.id;
+        b.onmouseenter = () => light(thread, true);
+        b.onmouseleave = () => light(thread, false);
+        b.onclick = () => document.querySelector(`.thread[data-id="${thread.id}"]`).scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        marks.append(b);
+      }
+      el.append(marks);
+    }
+    return el;
+  }));
+}
+
+function renderThread(thread) {
+  const card = document.createElement('section');
+  card.className = 'thread';
+  card.dataset.id = thread.id;
+  card.onmouseenter = () => light(thread, true);
+  card.onmouseleave = () => light(thread, false);
+
+  const header = document.createElement('header');
+  header.innerHTML = '<b></b><small></small><span class="switch"><button data-mode="notes">Notes</button><button data-mode="chat">AI chat</button></span>';
+  header.querySelector('b').textContent = 'Thread ' + thread.id;
+  header.querySelector('small').textContent = 'on ' + blockLabel(thread.block);
+  for (const b of header.querySelectorAll('.switch button')) {
+    b.setAttribute('aria-pressed', String(b.dataset.mode === thread.mode));
+    b.onclick = () => {
+      thread.mode = b.dataset.mode;
+      update(thread);
+    };
+  }
+  card.append(header);
+
+  if (thread.mode === 'notes') {
+    const notes = document.createElement('textarea');
+    notes.rows = 4;
+    notes.value = thread.notes;
+    notes.placeholder = 'Write anything.';
+    notes.oninput = () => {
+      thread.notes = notes.value;
+      // Other threads' "next request" lines don't change, but their requests will use the new text.
+    };
+    card.append(notes);
+    return card;
+  }
+
+  const perms = document.createElement('fieldset');
+  perms.className = 'perms';
+  perms.innerHTML = '<legend>This chat knows</legend>';
+  const box = (label, checked, onChange) => {
+    const l = document.createElement('label');
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.checked = checked;
+    input.onchange = () => {
+      onChange(input.checked);
+      next.textContent = nextLine(thread);
+    };
+    l.append(input, ' ' + label);
+    perms.append(l);
+  };
+  box(`This block (${blockLabel(thread.block)})`, thread.perms.block, v => thread.perms.block = v);
+  box('Whole document', thread.perms.doc, v => thread.perms.doc = v);
+  for (const other of threads) {
+    if (other !== thread) {
+      box(`Thread ${other.id} (on ${blockLabel(other.block)})`, thread.perms.threads[other.id], v => thread.perms.threads[other.id] = v);
+    }
+  }
+  const next = document.createElement('div');
+  next.className = 'next';
+  next.textContent = nextLine(thread);
+
+  const log = document.createElement('div');
+  log.className = 'log';
+  if (!thread.chat.length) {
+    log.innerHTML = '<div class="msg note">No messages yet.</div>';
+  }
+  for (const m of thread.chat) {
+    const el = document.createElement('div');
+    el.className = 'msg ' + m.role;
+    el.textContent = m.content;
+    log.append(el);
+  }
+  if (thread.waiting) {
+    log.insertAdjacentHTML('beforeend', '<div class="msg note">Waiting for a reply…</div>');
+  }
+  if (thread.error) {
+    const el = document.createElement('div');
+    el.className = 'msg error';
+    el.textContent = thread.error;
+    log.append(el);
+  }
+
+  const send = document.createElement('form');
+  send.className = 'send';
+  const input = document.createElement('textarea');
+  input.rows = 2;
+  input.placeholder = 'Message';
+  input.value = thread.draft;
+  input.oninput = () => thread.draft = input.value;
+  input.onkeydown = e => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      send.requestSubmit();
+    }
+  };
+  const button = document.createElement('button');
+  button.textContent = 'Send';
+  button.disabled = !!thread.waiting;
+  send.append(input, button);
+  send.onsubmit = e => {
+    e.preventDefault();
+    ask(thread);
+  };
+
+  card.append(perms, next, log, send);
+  return card;
+}
+
+function update(thread) {
+  const old = document.querySelector(`.thread[data-id="${thread.id}"]`);
+  const focused = old && old.contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA';
+  const card = renderThread(thread);
+  old.replaceWith(card);
+  if (focused) card.querySelector('textarea').focus();
+}
+
+async function ask(thread) {
+  const text = thread.draft.trim();
+  if (!text || thread.waiting) return;
+  thread.chat.push({ role: 'user', content: text });
+  thread.draft = '';
+  thread.error = '';
+  thread.waiting = true;
+  update(thread);
+  try {
+    const reply = await askWorker('/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: MODEL, messages: messagesFor(thread) }),
+    });
+    const body = await reply.json().catch(() => ({}));
+    const content = body.choices?.[0]?.message?.content;
+    if (!reply.ok || typeof content !== 'string') {
+      throw new Error(body.worker ?? body.error?.message ?? `The Worker sent back error ${reply.status}.`);
+    }
+    thread.chat.push({ role: 'assistant', content });
+  } catch (error) {
+    // The message wasn't answered, so it goes back in the box and out of the history.
+    thread.chat.pop();
+    thread.draft = text;
+    thread.error = error.message === 'Not signed in' ? 'Sign in to send messages.' : error.message;
+  }
+  thread.waiting = false;
+  update(thread);
+}
+
+renderDoc();
+threadsEl.replaceChildren(...threads.map(renderThread));
 </script>
 </body>
 </html>
