@@ -42,6 +42,7 @@ A change to `worker.js` only counts after step 3 again.
 | --- | --- |
 | `GET /key` | Whether each key works, and what it has spent today, this week, this month and in all |
 | `POST /chat/completions`, `/audio/transcriptions`, `/audio/speech` | Passed on to OpenRouter with that kind's key. When OpenRouter refuses over money, the answer says why |
+| `POST /function` | `{ function, input, model }`: runs a premium AI function. The Worker adds that function's instructions, which are only in `worker.js`, and asks OpenRouter with `LLM_KEY`. The functions are `seed`, `skeptic` and `terms` |
 | `GET /files` | Every file on the edit branch, or on main before the first edit |
 | `GET /file?path=…` | One file's text |
 | `POST /edit` | `{ path, old, new, message }`: replaces `old` with `new`, or creates the file when `old` is empty, and commits it to `lichtenwriter-edits`. Files in `.github/workflows` can't be changed |

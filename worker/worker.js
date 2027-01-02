@@ -25,6 +25,23 @@ const KEYS = {
 	"/audio/speech": "TTS_KEY",
 };
 const CAN_BE_MISSING = ["STT_KEY", "TTS_KEY"];
+
+// The premium AI functions. Their instructions are only here, so the app never has them: the app
+// sends POST /function with { function, input, model }, and this adds the instructions before
+// asking OpenRouter with LLM_KEY.
+const FUNCTIONS = {
+	seed: `The text is a seed: a fragment of an idea. Grow it in three or four different directions.
+
+Make the directions really different from each other, for example one that goes deeper, one that goes wider, one that turns the idea against itself, and one that makes it practical. Keep the writer's seed recognizable in each.
+
+For each direction, write a heading "Direction N: " and a short name, then a line that says "Addition, not in your text:", then one paragraph that develops it. Everything under a direction is your own addition, and it must be labeled that way. Don't rewrite the seed itself.`,
+	skeptic: `Argue against the text the way a smart, fair opponent would.
+
+Find its main claim and give the strongest objections to it: counterexamples, hidden assumptions, evidence it ignores, and where its reasoning doesn't follow. Argue against what the text actually says, not a weaker version of it. Don't soften the objections, don't praise the text, and don't offer fixes. End with the single objection the writer most needs to answer.`,
+	terms: `Find the words or phrases that the text uses in more than one sense, where the meaning of one word shifts between uses.
+
+For each such term: name it, give each sense it's used in with a short quote where it's used that way, and say in one sentence why the shift matters for the argument. Put the shift that matters most first. If no term shifts meaning, say so plainly and don't invent one.`,
+};
 const SHORTEST_PASSWORD = 10;
 
 const REPOSITORY = "https://api.github.com/repos/daveedlernen/lichtenwriter";
@@ -65,7 +82,10 @@ async function answer(pathname, request, env) {
 		return Response.json({ keys: await Promise.all(Object.values(KEYS).map((name) => checkKey(name, env))) });
 	}
 	if (Object.hasOwn(KEYS, pathname) && request.method === "POST") {
-		return askOpenRouter(pathname, KEYS[pathname], request, env);
+		return askOpenRouter(pathname, KEYS[pathname], request.headers.get("Content-Type") ?? "application/json", await request.arrayBuffer(), env);
+	}
+	if (pathname === "/function" && request.method === "POST") {
+		return runFunction(request, env);
 	}
 	const tool = { "GET /files": listFiles, "GET /file": readFile, "POST /edit": editFile }[request.method + " " + pathname];
 	if (tool) {
@@ -99,14 +119,34 @@ async function checkPassword(sent, env) {
 	return null;
 }
 
-async function askOpenRouter(pathname, name, request, env) {
+// Runs a premium function: its instructions, then the input, with the model the app asked for.
+async function runFunction(request, env) {
+	let sent;
+	try {
+		sent = await request.json();
+	} catch {
+		return problem(400, "The request has to be JSON.");
+	}
+	const { function: id, input, model } = sent ?? {};
+	if (typeof id !== "string" || !Object.hasOwn(FUNCTIONS, id)) {
+		return problem(404, "The Worker doesn't know this function.");
+	}
+	if (typeof input !== "string" || !input.trim()) {
+		return problem(400, "The input is empty.");
+	}
+	if (typeof model !== "string" || !model) {
+		return problem(400, "The request doesn't say which model to use.");
+	}
+	const body = JSON.stringify({ model, messages: [{ role: "system", content: FUNCTIONS[id] }, { role: "user", content: input }] });
+	return askOpenRouter("/chat/completions", "LLM_KEY", "application/json", new TextEncoder().encode(body), env);
+}
+
+// A recording comes as a form, and its Content-Type says where the parts begin.
+async function askOpenRouter(pathname, name, type, sent, env) {
 	const key = (env[name] ?? "").trim();
 	if (!key) {
 		return problem(500, `${name} is missing in the Worker.`);
 	}
-	// A recording comes as a form, and its Content-Type says where the parts begin.
-	const type = request.headers.get("Content-Type") ?? "application/json";
-	const sent = await request.arrayBuffer();
 	const reply = await fetch(OPENROUTER + pathname, {
 		method: "POST",
 		headers: { "Authorization": "Bearer " + key, "Content-Type": type },

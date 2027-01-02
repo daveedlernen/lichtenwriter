@@ -5,7 +5,7 @@
 // index.html loads editor.js, which is this file bundled with its libraries.
 // After changing this file, run `npm install` once and then `npm run build`.
 
-import { EditorState, EditorSelection } from '@codemirror/state';
+import { EditorState, EditorSelection, StateEffect } from '@codemirror/state';
 import {
   EditorView, Decoration, ViewPlugin, WidgetType, keymap, drawSelection,
 } from '@codemirror/view';
@@ -13,6 +13,7 @@ import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirro
 import { markdownLanguage, markdownKeymap } from '@codemirror/lang-markdown';
 import { syntaxTree } from '@codemirror/language';
 import { marked } from 'marked';
+import { start as startFunctions, blockAt, inputMode } from './functions.js';
 
 // ---- Live Preview ----
 
@@ -146,6 +147,37 @@ const livePreview = ViewPlugin.fromClass(class {
   }
 }, { decorations: plugin => plugin.decorations });
 
+// ---- The input block ----
+
+// Outlines the block at the cursor, which the AI functions take as their input.
+const refreshInput = StateEffect.define();
+
+function inputDecorations(view) {
+  if (inputMode() !== 'block') return Decoration.none;
+  const { state } = view;
+  const block = blockAt(state.doc.toString(), state.selection.main.head);
+  if (!block) return Decoration.none;
+  const decorations = [];
+  for (let pos = block.from; pos <= block.to;) {
+    const line = state.doc.lineAt(pos);
+    const place = line.from === state.doc.lineAt(block.from).from ? ' cm-input-first' : '';
+    const last = line.to >= block.to ? ' cm-input-last' : '';
+    decorations.push(Decoration.line({ class: 'cm-input' + place + last }).range(line.from));
+    pos = line.to + 1;
+  }
+  return Decoration.set(decorations);
+}
+
+const inputHighlight = ViewPlugin.fromClass(class {
+  constructor(view) { this.decorations = inputDecorations(view); }
+  update(update) {
+    if (update.docChanged || update.selectionSet ||
+        update.transactions.some(tr => tr.effects.some(e => e.is(refreshInput)))) {
+      this.decorations = inputDecorations(update.view);
+    }
+  }
+}, { decorations: plugin => plugin.decorations });
+
 // ---- Formatting commands ----
 
 // Puts a marker such as ** around each selection, or takes it off again.
@@ -236,16 +268,42 @@ marked.use({
 
 // ---- Page ----
 
+// A sample document to try the functions on. It's only in this demo.
+const SAMPLE = `# Why I write by hand first
+
+I draft everything by hand now, and I think it makes the writing better. When I type, I delete too much. When I write by hand, the crossed-out lines stay on the page, so I can see what I almost said.
+
+There's research on this too. A 2014 study by Mueller and Oppenheimer found that students who took notes by hand understood lectures better than students who typed, because they had to summarize instead of transcribing.
+
+## The cost
+
+It is slower, obviously. A page by hand takes me about twenty minutes, and then I have to type it up anyway. Some days that feels like a waste, like I'm doing the work twice.
+
+But honestly the slowness might be the point? Or maybe it isn't and I just like the pen. I keep going back and forth on this, and I'm not sure the study even applies to drafting, since it was about notes.
+
+## What changes
+
+Writing by hand, my sentences get shorter. I think in smaller pieces. The draft is messier but the thinking is cleaner, and the thinking is what I actually care about when I say writing.
+
+Speed is what makes typing good for writing. You can keep up with your thoughts.
+`;
+
+const changeListeners = [];
+
 const editorView = new EditorView({
   parent: document.getElementById('editor'),
   state: EditorState.create({
-    doc: '',
+    doc: SAMPLE,
     extensions: [
       history(),
       drawSelection(),
       EditorView.lineWrapping,
       markdownLanguage,
       livePreview,
+      inputHighlight,
+      EditorView.updateListener.of(update => {
+        if (update.docChanged || update.selectionSet) for (const callback of changeListeners) callback();
+      }),
       keymap.of([
         { key: 'Mod-b', run: commands.bold },
         { key: 'Mod-i', run: commands.italic },
@@ -259,7 +317,15 @@ const editorView = new EditorView({
     ],
   }),
 });
+editorView.dispatch({ selection: { anchor: SAMPLE.indexOf('I draft') } });
 editorView.focus();
+
+startFunctions({
+  text: () => editorView.state.doc.toString(),
+  cursor: () => editorView.state.selection.main.head,
+  onChange: callback => changeListeners.push(callback),
+  refreshHighlight: () => editorView.dispatch({ effects: refreshInput.of(null) }),
+});
 
 const reading = document.getElementById('reading');
 const readingButton = document.getElementById('readingToggle');

@@ -47,6 +47,30 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
 dialog input, dialog button { box-sizing: border-box; width: 100%; font: inherit; padding: 8px; margin-top: 8px; }
 dialog input { color: #eceef2; background: #1b1c26; border: 1px solid #2c2e3a; border-radius: 4px; }
 #signInMessage { color: #ff8a80; white-space: pre-wrap; }
+#page { display: flex; align-items: flex-start; gap: 16px; padding-right: 16px; }
+#doc { flex: 1; min-width: 0; }
+#editor .cm-input { background: #171a2a; box-shadow: inset 3px 0 #5b7bd5; }
+#functions { position: sticky; top: 64px; width: 26em; max-height: calc(100vh - 80px); overflow-y: auto; margin-top: 16px; padding: 12px; font: 15px/1.5 system-ui, sans-serif; background: #14151d; border: 1px solid #2c2e3a; border-radius: 6px; box-sizing: border-box; }
+#functions h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; color: #9a9dab; margin: 14px 0 6px; }
+#functions h2:first-child { margin-top: 0; }
+#functions .muted { color: #9a9dab; font-size: 14px; margin: 4px 0; }
+.choices { display: flex; flex-wrap: wrap; gap: 4px; }
+button.selected { background: #2e3a63; border-color: #5b7bd5; }
+#functions textarea, #functions input { box-sizing: border-box; width: 100%; font: 14px/1.45 system-ui, sans-serif; padding: 8px; color: #eceef2; background: #1b1c26; border: 1px solid #2c2e3a; border-radius: 4px; }
+#fnInstructions { min-height: 9em; resize: vertical; }
+#fnInstructions[readonly] { min-height: 3em; color: #9a9dab; }
+#fnName { font-weight: 600; margin-top: 4px; }
+.row { display: flex; gap: 4px; margin-top: 6px; }
+#run { background: #eceef2; color: #0c0c12; font-weight: 600; }
+#run:hover { background: #d4d7e0; }
+#outputStatus { color: #ff8a80; white-space: pre-wrap; font-size: 14px; }
+#outputStatus:empty { display: none; }
+.out { padding: 8px 10px; margin-top: 8px; border-radius: 4px; background: #1b1c26; overflow-wrap: anywhere; }
+.out.user { background: #22283d; }
+.out > :first-child { margin-top: 0; }
+.out > :last-child { margin-bottom: 0; }
+#addDialog { max-width: 30em; width: 90vw; }
+#addDialog textarea { box-sizing: border-box; width: 100%; min-height: 10em; font: inherit; padding: 8px; margin-top: 8px; color: #eceef2; background: #1b1c26; border: 1px solid #2c2e3a; border-radius: 4px; }
 </style>
 </head>
 <body>
@@ -74,8 +98,53 @@ dialog input { color: #eceef2; background: #1b1c26; border: 1px solid #2c2e3a; b
     <button type="button" id="signInCancel">Cancel</button>
   </form>
 </dialog>
-<div id="editor"></div>
-<div id="reading" hidden></div>
+<dialog id="addDialog">
+  <form id="addForm">
+    <label for="newName">Name</label>
+    <input id="newName" type="text" maxlength="60" required>
+    <label for="newInstructions" style="display:block;margin-top:8px">Instructions</label>
+    <textarea id="newInstructions" required placeholder="What the function does with the input."></textarea>
+    <button>Save</button>
+    <button type="button" id="addCancel">Cancel</button>
+  </form>
+</dialog>
+<div id="page">
+  <div id="doc">
+    <div id="editor"></div>
+    <div id="reading" hidden></div>
+  </div>
+  <aside id="functions" aria-label="AI functions">
+    <h2>Input</h2>
+    <div class="choices">
+      <button type="button" data-mode="block" class="selected">Block at cursor</button>
+      <button type="button" data-mode="document">Whole document</button>
+    </div>
+    <p id="inputSummary" class="muted"></p>
+    <h2>Functions</h2>
+    <div id="functionMenu" class="choices"></div>
+    <div class="row"><button type="button" id="addFunction">+ Add your own function</button></div>
+    <h2>Instructions</h2>
+    <div id="fnName"></div>
+    <p id="fnDescription" class="muted"></p>
+    <textarea id="fnInstructions" aria-label="Instructions"></textarea>
+    <div class="row">
+      <button type="button" id="fnRestore" hidden>Restore the original</button>
+      <button type="button" id="fnDelete" hidden>Delete this function</button>
+    </div>
+    <div id="audienceRow" hidden>
+      <h2>Audience</h2>
+      <input id="audience" type="text" placeholder="For example: ten-year-olds, or a grant committee">
+    </div>
+    <div id="messageRow" hidden>
+      <h2>Message</h2>
+      <textarea id="message" rows="3" placeholder="Ask about the input."></textarea>
+    </div>
+    <div class="row"><button type="button" id="run">Run</button></div>
+    <h2>Output</h2>
+    <p id="outputStatus" role="alert"></p>
+    <div id="output"></div>
+  </aside>
+</div>
 <script type="module" src="editor.js"></script>
 <script>
 // The Worker that holds the keys. It's the only address the password is sent to.
