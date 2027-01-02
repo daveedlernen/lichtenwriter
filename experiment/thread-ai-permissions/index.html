@@ -207,13 +207,12 @@ function nextLine(thread) {
   if (thread.perms.block) granted.push('this block');
   if (thread.perms.doc) granted.push('the whole document');
   for (const other of threads) {
-    if (other !== thread && thread.perms.threads[other.id]) granted.push(`Thread ${other.id}`);
+    if (other !== thread && thread.perms.threads[other.id]) granted.push(`Thread ${other.id}'s notes`);
   }
   const n = thread.chat.length;
   const history = n ? `the chat so far (${n} message${n === 1 ? '' : 's'})` : 'no chat history yet';
-  return granted.length
-    ? `Next request includes: ${granted.join(', ')}, and ${history}, plus your new message.`
-    : `Next request includes: nothing from the document or other threads, ${history}, plus your new message.`;
+  const known = granted.length ? granted.join(', ') : 'nothing from the document or other threads';
+  return `Next request includes: ${known}; ${history}; your new message.`;
 }
 
 const docEl = document.getElementById('doc');
@@ -277,7 +276,6 @@ function renderThread(thread) {
     notes.placeholder = 'Write anything.';
     notes.oninput = () => {
       thread.notes = notes.value;
-      // Other threads' "next request" lines don't change, but their requests will use the new text.
     };
     card.append(notes);
     return card;
