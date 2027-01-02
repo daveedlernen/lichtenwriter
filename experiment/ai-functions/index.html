@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lichtenwriter</title>
+<style>
+body { margin: 0; font: 18px/1.6 Georgia, serif; color: #eceef2; background: #0c0c12; color-scheme: dark; }
+#toolbar { position: sticky; top: 0; display: flex; flex-wrap: wrap; gap: 4px; padding: 8px; background: #14151d; border-bottom: 1px solid #2c2e3a; }
+button { font: 14px system-ui, sans-serif; padding: 6px 10px; color: #eceef2; background: #1b1c26; border: 1px solid #2c2e3a; border-radius: 4px; cursor: pointer; }
+button:hover { background: #252735; }
+button:disabled { opacity: 0.4; cursor: default; }
+#readingToggle { margin-left: auto; }
+#editor, #reading { max-width: 40em; margin: 0 auto; padding: 24px; }
+#editor .cm-editor { min-height: 80vh; font: inherit; }
+#editor .cm-editor.cm-focused { outline: none; }
+#editor .cm-scroller { font: inherit; line-height: 1.6; }
+#editor .cm-content { padding: 0; caret-color: #eceef2; }
+#editor .cm-line { padding: 0; }
+#editor .cm-cursor { border-left-color: #eceef2; }
+#editor .cm-selectionBackground, #editor .cm-focused .cm-selectionBackground { background: #3b4a7a; }
+::selection { background: #3b4a7a; }
+.cm-h { font-weight: bold; line-height: 1.25; }
+.cm-h1 { font-size: 2em; padding-top: 0.3em !important; }
+.cm-h2 { font-size: 1.5em; padding-top: 0.3em !important; }
+.cm-h3 { font-size: 1.17em; }
+.cm-strong { font-weight: bold; }
+.cm-em { font-style: italic; }
+.cm-strike { text-decoration: line-through; }
+.cm-link { color: #8ab4f8; text-decoration: underline; }
+.cm-code, .cm-codeblock { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85em; background: #1b1c26; }
+.cm-codeblock { padding: 0 0.5em !important; }
+.cm-quote { border-left: 3px solid #3a3d4d; padding-left: 1em !important; color: #c3c6d0; }
+.cm-bullet { display: inline-block; min-width: 0.6em; }
+.cm-rule { display: inline-block; width: 100%; vertical-align: middle; border-top: 1px solid #3a3d4d; }
+#reading h1, #reading h2, #reading h3 { line-height: 1.25; }
+#reading blockquote { margin: 1em 0; padding-left: 1em; border-left: 3px solid #3a3d4d; color: #c3c6d0; }
+#reading code, #reading pre { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85em; background: #1b1c26; }
+#reading pre { padding: 0.75em; overflow-x: auto; }
+#reading pre code { background: none; }
+#reading a { color: #8ab4f8; }
+#reading img { max-width: 100%; }
+#reading table { border-collapse: collapse; }
+#reading th, #reading td { border: 1px solid #3a3d4d; padding: 4px 8px; }
+dialog { font: 16px/1.5 system-ui, sans-serif; max-width: 22em; color: #eceef2; background: #14151d; border: 1px solid #2c2e3a; border-radius: 6px; }
+dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+dialog input, dialog button { box-sizing: border-box; width: 100%; font: inherit; padding: 8px; margin-top: 8px; }
+dialog input { color: #eceef2; background: #1b1c26; border: 1px solid #2c2e3a; border-radius: 4px; }
+#signInMessage { color: #ff8a80; white-space: pre-wrap; }
+#page { display: flex; align-items: flex-start; gap: 16px; padding-right: 16px; }
+#doc { flex: 1; min-width: 0; }
+#editor .cm-input { background: #171a2a; box-shadow: inset 3px 0 #5b7bd5; }
+#functions { position: sticky; top: 64px; width: 26em; max-height: calc(100vh - 80px); overflow-y: auto; margin-top: 16px; padding: 12px; font: 15px/1.5 system-ui, sans-serif; background: #14151d; border: 1px solid #2c2e3a; border-radius: 6px; box-sizing: border-box; }
+#functions h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; color: #9a9dab; margin: 14px 0 6px; }
+#functions h2:first-child { margin-top: 0; }
+#functions .muted { color: #9a9dab; font-size: 14px; margin: 4px 0; }
+.choices { display: flex; flex-wrap: wrap; gap: 4px; }
+button.selected { background: #2e3a63; border-color: #5b7bd5; }
+#functions textarea, #functions input { box-sizing: border-box; width: 100%; font: 14px/1.45 system-ui, sans-serif; padding: 8px; color: #eceef2; background: #1b1c26; border: 1px solid #2c2e3a; border-radius: 4px; }
+#fnInstructions { min-height: 9em; resize: vertical; }
+#fnInstructions[readonly] { min-height: 3em; color: #9a9dab; }
+#fnName { font-weight: 600; margin-top: 4px; }
+.row { display: flex; gap: 4px; margin-top: 6px; }
+#run { background: #eceef2; color: #0c0c12; font-weight: 600; }
+#run:hover { background: #d4d7e0; }
+#outputStatus { color: #ff8a80; white-space: pre-wrap; font-size: 14px; }
+#outputStatus:empty { display: none; }
+.out { padding: 8px 10px; margin-top: 8px; border-radius: 4px; background: #1b1c26; overflow-wrap: anywhere; }
+.out.user { background: #22283d; }
+.out > :first-child { margin-top: 0; }
+.out > :last-child { margin-bottom: 0; }
+#addDialog { max-width: 30em; width: 90vw; }
+#addDialog textarea { box-sizing: border-box; width: 100%; min-height: 10em; font: inherit; padding: 8px; margin-top: 8px; color: #eceef2; background: #1b1c26; border: 1px solid #2c2e3a; border-radius: 4px; }
+</style>
+</head>
+<body>
+<div id="toolbar">
+  <button data-cmd="bold"><b>Bold</b></button>
+  <button data-cmd="italic"><i>Italic</i></button>
+  <button data-cmd="text">Text</button>
+  <button data-cmd="h1">H1</button>
+  <button data-cmd="h2">H2</button>
+  <button data-cmd="h3">H3</button>
+  <button data-cmd="quote">Quote</button>
+  <button data-cmd="bullets">Bullets</button>
+  <button data-cmd="numbers">Numbers</button>
+  <button id="readingToggle" title="Ctrl+E">Reading view</button>
+  <button id="export">Export Markdown</button>
+  <button id="signIn">Sign in</button>
+</div>
+<dialog id="signInDialog">
+  <form id="signInForm">
+    <input type="text" name="username" value="lichtenwriter" autocomplete="username" hidden>
+    <label for="password">Password for the Worker</label>
+    <input id="password" type="password" autocomplete="current-password" required>
+    <p id="signInMessage" role="alert"></p>
+    <button>Sign in</button>
+    <button type="button" id="signInCancel">Cancel</button>
+  </form>
+</dialog>
+<dialog id="addDialog">
+  <form id="addForm">
+    <label for="newName">Name</label>
+    <input id="newName" type="text" maxlength="60" required>
+    <label for="newInstructions" style="display:block;margin-top:8px">Instructions</label>
+    <textarea id="newInstructions" required placeholder="What the function does with the input."></textarea>
+    <button>Save</button>
+    <button type="button" id="addCancel">Cancel</button>
+  </form>
+</dialog>
+<div id="page">
+  <div id="doc">
+    <div id="editor"></div>
+    <div id="reading" hidden></div>
+  </div>
+  <aside id="functions" aria-label="AI functions">
+    <h2>Input</h2>
+    <div class="choices">
+      <button type="button" data-mode="block" class="selected">Block at cursor</button>
+      <button type="button" data-mode="document">Whole document</button>
+    </div>
+    <p id="inputSummary" class="muted"></p>
+    <h2>Functions</h2>
+    <div id="functionMenu" class="choices"></div>
+    <div class="row"><button type="button" id="addFunction">+ Add your own function</button></div>
+    <h2>Instructions</h2>
+    <div id="fnName"></div>
+    <p id="fnDescription" class="muted"></p>
+    <textarea id="fnInstructions" aria-label="Instructions"></textarea>
+    <div class="row">
+      <button type="button" id="fnRestore" hidden>Restore the original</button>
+      <button type="button" id="fnDelete" hidden>Delete this function</button>
+    </div>
+    <div id="audienceRow" hidden>
+      <h2>Audience</h2>
+      <input id="audience" type="text" placeholder="For example: ten-year-olds, or a grant committee">
+    </div>
+    <div id="messageRow" hidden>
+      <h2>Message</h2>
+      <textarea id="message" rows="3" placeholder="Ask about the input."></textarea>
+    </div>
+    <div class="row"><button type="button" id="run">Run</button></div>
+    <h2>Output</h2>
+    <p id="outputStatus" role="alert"></p>
+    <div id="output"></div>
+  </aside>
+</div>
+<script type="module" src="editor.js"></script>
+<script>
+// The Worker that holds the keys. It's the only address the password is sent to.
+// Put the Worker's address here (https://….workers.dev, without a slash at the end).
+const WORKER = "https://lichtenwriter.dsanosa.workers.dev";
+// Pages on daveedlernen.github.io share this storage, so the password works on every branch.
+const SAVED_PASSWORD = "lichtenwriter_password";
+
+// Older Worker pages put the password in the address. It's taken out and not used, so the
+// password is only ever typed into the form below.
+if (/(^|[#&])password=/.test(location.hash)) {
+  history.replaceState(null, '', location.pathname + location.search);
+}
+
+const signInDialog = document.getElementById('signInDialog');
+const signInMessage = document.getElementById('signInMessage');
+const signInButton = document.getElementById('signIn');
+
+function showSignedIn() {
+  signInButton.textContent = localStorage.getItem(SAVED_PASSWORD) ? 'Sign out' : 'Sign in';
+}
+showSignedIn();
+
+signInButton.onclick = () => {
+  if (localStorage.getItem(SAVED_PASSWORD)) {
+    localStorage.removeItem(SAVED_PASSWORD);
+    showSignedIn();
+    return;
+  }
+  signInMessage.textContent = '';
+  signInDialog.showModal();
+};
+document.getElementById('signInCancel').onclick = () => signInDialog.close();
+
+document.getElementById('signInForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const password = document.getElementById('password').value.trim();
+  if (!WORKER) {
+    signInMessage.textContent = "This page doesn't have the Worker's address yet.";
+    return;
+  }
+  let reply;
+  try {
+    reply = await (await fetch(WORKER + '/key', { headers: { Authorization: 'Bearer ' + password } })).json();
+  } catch {
+    signInMessage.textContent = "That didn't work. Try again.";
+    return;
+  }
+  if (!reply.keys) {
+    signInMessage.textContent = reply.worker;
+    return;
+  }
+  localStorage.setItem(SAVED_PASSWORD, password);
+  document.getElementById('password').value = '';
+  showSignedIn();
+  const problems = reply.keys.map(key => key.problem).filter(Boolean);
+  if (problems.length) {
+    signInMessage.textContent = 'Signed in, but: ' + problems.join(' ');
+  } else {
+    signInDialog.close();
+  }
+});
+
+// Sends a request to the Worker with the saved password. If the Worker no longer accepts it,
+// the password is forgotten and the sign-in opens again.
+async function askWorker(path, options = {}) {
+  const password = localStorage.getItem(SAVED_PASSWORD);
+  if (!WORKER || !password) {
+    signInDialog.showModal();
+    throw new Error('Not signed in');
+  }
+  const reply = await fetch(WORKER + path, {
+    ...options,
+    headers: { ...options.headers, Authorization: 'Bearer ' + password },
+  });
+  if (reply.status === 401) {
+    localStorage.removeItem(SAVED_PASSWORD);
+    showSignedIn();
+    signInMessage.textContent = 'The Worker no longer accepts this password.';
+    signInDialog.showModal();
+  }
+  return reply;
+}
+</script>
+</body>
+</html>
